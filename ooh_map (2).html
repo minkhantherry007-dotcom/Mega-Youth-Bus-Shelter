@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Yangon OOH Bus Shelter Network — Youth &amp; Mega</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root{
+    --ink:#161a1d;
+    --paper:#f6f4ee;
+    --panel:#ffffff;
+    --line:#dfd9c9;
+    --youth:#0a6ebd;
+    --youth-soft:#e4f0fb;
+    --mega:#c1401e;
+    --mega-soft:#fbe9e2;
+    --muted:#6b6558;
+    --shadow: 0 8px 24px rgba(22,26,29,0.12);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family: 'Iowan Old Style','Georgia', ui-serif, serif;
+    background:var(--paper);
+    color:var(--ink);
+    display:flex;
+    flex-direction:column;
+  }
+  header{
+    padding:18px 22px 14px;
+    border-bottom:1px solid var(--line);
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:16px;
+    flex-wrap:wrap;
+    background:var(--paper);
+  }
+  .brand{
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+  }
+  .brand .eyebrow{
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .brand h1{
+    margin:0;
+    font-size:22px;
+    font-weight:600;
+    letter-spacing:.01em;
+  }
+  .counts{
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    display:flex;
+    gap:14px;
+    align-items:center;
+    font-size:13px;
+    color:var(--muted);
+  }
+  .pill{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    padding:5px 12px;
+    border-radius:999px;
+    border:1px solid var(--line);
+    background:var(--panel);
+  }
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;}
+  .dot.youth{background:var(--youth);}
+  .dot.mega{background:var(--mega);}
+  .pill b{color:var(--ink);font-family:inherit;font-weight:700;}
+
+  .layout{
+    flex:1;
+    display:flex;
+    min-height:0;
+  }
+  #sidebar{
+    width:300px;
+    min-width:300px;
+    border-right:1px solid var(--line);
+    background:var(--panel);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  .sidebar-scroll{
+    padding:16px 18px 24px;
+    overflow-y:auto;
+    flex:1;
+  }
+  .block{margin-bottom:20px;}
+  .block h2{
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.12em;
+    color:var(--muted);
+    margin:0 0 10px;
+  }
+  .toggle-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding:10px 12px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    margin-bottom:8px;
+    cursor:pointer;
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    transition:background .15s ease, border-color .15s ease;
+  }
+  .toggle-row:hover{border-color:var(--ink);}
+  .toggle-row.off{opacity:.45;}
+  .toggle-left{display:flex;align-items:center;gap:9px;}
+  .swatch{width:12px;height:12px;border-radius:3px;}
+  .swatch.youth{background:var(--youth);}
+  .swatch.mega{background:var(--mega);}
+  .toggle-name{font-weight:700;font-size:13.5px;}
+  .toggle-sub{font-size:11px;color:var(--muted);display:block;margin-top:1px;}
+  .switch{
+    position:relative;width:34px;height:19px;border-radius:999px;
+    background:var(--line);flex-shrink:0;transition:background .15s ease;
+  }
+  .switch::after{
+    content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;
+    border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);
+    transition:left .15s ease;
+  }
+  .toggle-row[data-cat="youth"] .switch{background:var(--youth);}
+  .toggle-row[data-cat="mega"] .switch{background:var(--mega);}
+  .toggle-row.off .switch{background:var(--line) !important;}
+  .toggle-row.off .switch::after{left:2px;}
+  .toggle-row:not(.off) .switch::after{left:17px;}
+
+  select, input[type="text"]{
+    width:100%;
+    font-family:'Helvetica Neue',Arial,sans-serif;
+    font-size:13px;
+    padding:9px 10px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--paper);
+    color:var(--ink);
+  }
+  input[type="text"]:focus, select:focus{outline:2px solid var(--ink);outline-offset:1px;}
+
+  #results{
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .result-item{
+    padding:8px 10px;
+    border-radius:8px;
+    border:1px solid transparent;
+    cursor:pointer;
+    font-family:'Helvetica Neue',Arial,sans-serif;
+  }
+  .result-item:hover{background:var(--paper);border-color:var(--line);}
+  .result-item .rname{font-weight:700;font-size:12.5px;}
+  .result-item .rmeta{font-size:11px;color:var(--muted);}
+  .result-tag{
+    display:inline-block;
+    font-size:9.5px;
+    letter-spacing:.05em;
+    text-transform:uppercase;
+    padding:1px 6px;
+    border-radius:999px;
+    margin-right:6px;
+    font-weight:700;
+    vertical-align:middle;
+  }
+  .result-tag.youth{background:var(--youth-soft);color:var(--youth);}
+  .result-tag.mega{background:var(--mega-soft);color:var(--mega);}
+  .empty-note{font-family:'Helvetica Neue',Arial,sans-serif;font-size:12px;color:var(--muted);padding:6px 2px;}
+
+  #map{flex:1;min-height:0;}
+
+  .leaflet-popup-content-wrapper{border-radius:10px;box-shadow:var(--shadow);}
+  .leaflet-popup-content{font-family:'Helvetica Neue',Arial,sans-serif;font-size:12.5px;margin:12px 14px;min-width:200px;}
+  .popup-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .popup-id{font-weight:800;font-size:14px;}
+  .popup-row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px solid var(--line);}
+  .popup-row:first-of-type{border-top:none;}
+  .popup-label{color:var(--muted);}
+  .popup-val{text-align:right;font-weight:600;max-width:60%;}
+
+  .marker-pin{border-radius:50% 50% 50% 0;width:22px;height:22px;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);}
+  .marker-pin.youth{background:var(--youth);}
+  .marker-pin.mega{background:var(--mega);}
+  .marker-pin span{display:block;transform:rotate(45deg);width:100%;height:100%;}
+
+  @media (max-width: 760px){
+    #sidebar{position:absolute;z-index:1000;height:calc(100% - 64px);box-shadow:var(--shadow);transform:translateX(-100%);transition:transform .2s ease;}
+    #sidebar.open{transform:translateX(0);}
+    #menuBtn{display:inline-flex;}
+  }
+  #menuBtn{
+    display:none;
+    align-items:center;justify-content:center;
+    width:34px;height:34px;border-radius:8px;border:1px solid var(--line);
+    background:var(--panel);cursor:pointer;font-size:16px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex; align-items:center; gap:12px;">
+    <button id="menuBtn" aria-label="Toggle sidebar">☰</button>
+    <div class="brand">
+      <span class="eyebrow">Yangon · Out-of-Home Network</span>
+      <h1>Bus Shelter Locations — Youth &amp; Mega</h1>
+    </div>
+  </div>
+  <div class="counts">
+    <span class="pill"><span class="dot youth"></span>Youth <b id="youthCount">0</b> city lights</span>
+    <span class="pill"><span class="dot mega"></span>Mega <b id="megaCount">0</b> city lights</span>
+    <span class="pill">Showing <b id="shownCount">0</b> pins</span>
+  </div>
+</header>
+
+<div class="layout">
+  <aside id="sidebar">
+    <div class="sidebar-scroll">
+
+      <div class="block">
+        <h2>Categories</h2>
+        <div class="toggle-row" data-cat="youth" id="toggleYouth">
+          <div class="toggle-left">
+            <span class="swatch youth"></span>
+            <div>
+              <span class="toggle-name">Youth OOH</span>
+              <span class="toggle-sub" id="youthSub">— locations</span>
+            </div>
+          </div>
+          <span class="switch"></span>
+        </div>
+        <div class="toggle-row" data-cat="mega" id="toggleMega">
+          <div class="toggle-left">
+            <span class="swatch mega"></span>
+            <div>
+              <span class="toggle-name">Mega</span>
+              <span class="toggle-sub" id="megaSub">— locations</span>
+            </div>
+          </div>
+          <span class="switch"></span>
+        </div>
+      </div>
+
+      <div class="block">
+        <h2>Filter</h2>
+        <input type="text" id="searchBox" placeholder="Search stop, road, ID…" style="margin-bottom:8px;" />
+        <select id="townshipSelect">
+          <option value="">All townships</option>
+        </select>
+      </div>
+
+      <div class="block">
+        <h2>Results</h2>
+        <div id="results"></div>
+      </div>
+
+    </div>
+  </aside>
+
+  <div id="map"></div>
+</div>
+
+<script>
+const DATA = {"youth": [{"id": "M540EA", "cat": "Youth", "lat": 16.7784813, "lon": 96.1356203, "stop": "Thakhin Mya Panchan", "road": "Kyee Myindaing Kanner Road", "township": "Ahlon", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M013N", "cat": "Youth", "lat": 16.76920887, "lon": 96.16572189, "stop": "Bokalayzay", "road": "Strand Road", "township": "Botataung", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M35W", "cat": "Youth", "lat": 16.79356, "lon": 96.15092, "stop": "South-Moke", "road": "Shwedagon Pagoda Road", "township": "Dagon", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M225E", "cat": "Youth", "lat": 16.8840158, "lon": 96.1105781, "stop": "BOC", "road": "Insein road", "township": "Insein", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M154N", "cat": "Youth", "lat": 16.825903, "lon": 96.126967, "stop": "Kyaung Shae", "road": "Hledan lan", "township": "Kamaryut", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M541EB", "cat": "Youth", "lat": 16.7758113, "lon": 96.1588958, "stop": "Sule city hall", "road": "Sule Pagoda Road", "township": "Kyauktada", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M55E", "cat": "Youth", "lat": 16.8677946, "lon": 96.1512215, "stop": "Nawaday", "road": "Kabar Aye Pagoda Road", "township": "Mayangone", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M29E", "cat": "Youth", "lat": 16.803864, "lon": 96.1318583, "stop": "Shan Lann", "road": "Bargayar Road", "township": "Sanchaung", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M34WA", "cat": "Youth", "lat": 16.7982916, "lon": 96.1516786, "stop": "East Moke", "road": "Rzarni", "township": "Dagon", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M162W", "cat": "Youth", "lat": 16.846613, "lon": 96.125458, "stop": "Than Lann", "road": "Insein road", "township": "Hlaing", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M219W", "cat": "Youth", "lat": 16.8744871, "lon": 96.1165985, "stop": "BPI", "road": "Insein road", "township": "Insein", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M159EA", "cat": "Youth", "lat": 16.828005, "lon": 96.13049, "stop": "Hledan", "road": "Insein road", "township": "Kamaryut", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M9W", "cat": "Youth", "lat": 16.8042079, "lon": 96.1220021, "stop": "Sar Tike", "road": "Kyee Myindaing Kanner Road", "township": "Kyee Myin Daing", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M121S", "cat": "Youth", "lat": 16.82316447, "lon": 96.18338925, "stop": "Athin Tike", "road": "Lay Dauk Kan Road", "township": "Thingangyun", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "F42EA", "cat": "Youth", "lat": 16.797894, "lon": 96.1572191, "stop": "Bahan 3 Lan", "road": "Bahan Road", "township": "Bahan", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F70EB", "cat": "Youth", "lat": 16.8182799, "lon": 96.1332385, "stop": "Site Pyo Yae", "road": "Pyay Road", "township": "Hlaing", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F151S", "cat": "Youth", "lat": 16.8257696, "lon": 96.1386364, "stop": "Kyuan Lan", "road": "University Avenue Road", "township": "Kamaryut", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F38WB", "cat": "Youth", "lat": 16.7824246, "lon": 96.1589452, "stop": "Thamada Cinema", "road": "Alan Pya Pagoda Street", "township": "Dagon", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F152N", "cat": "Youth", "lat": 16.8264841, "lon": 96.1321572, "stop": "Kyuan Shae", "road": "University Avenue Road", "township": "Kamaryut", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "P48WB", "cat": "Youth", "lat": 16.8307942, "lon": 96.1547201, "stop": "Lann Ni Lay", "road": "Kabar Aye Pagoda Road", "township": "Bahan", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P527S", "cat": "Youth", "lat": 16.7797662, "lon": 96.1453867, "stop": "Thayettaw", "road": "Bogyoke Road", "township": "Latha", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P52E", "cat": "Youth", "lat": 16.8512411, "lon": 96.15768, "stop": "Chaw Twin Gone", "road": "Kabar Aye Pagoda Road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P128E", "cat": "Youth", "lat": 16.8089754, "lon": 96.1777877, "stop": "Bali Htate", "road": "Tha Mein Ba Yan Road", "township": "Tamwe", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P539WB", "cat": "Youth", "lat": 16.78016, "lon": 96.13657, "stop": "Thakhin Mya Panchan", "road": "Lower Kyee Myin Daing Road", "township": "Ahlon", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P504E", "cat": "Youth", "lat": 16.77359772, "lon": 96.16713806, "stop": "Five Star", "road": "Thein Phyu Road", "township": "Botataung", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P74EB", "cat": "Youth", "lat": 16.7977419, "lon": 96.1390741, "stop": "Yin Pyin", "road": "Pyay Road", "township": "Dagon", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P36W", "cat": "Youth", "lat": 16.78979, "lon": 96.15213, "stop": "Set Thwel Yae", "road": "Shwedagon Pagoda Road", "township": "Dagon", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P530SA", "cat": "Youth", "lat": 16.7741243, "lon": 96.1593924, "stop": "Mahabandoola Park", "road": "Mahabandoola", "township": "Kyauktada", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P126E", "cat": "Youth", "lat": 16.8124, "lon": 96.176, "stop": "Ah Khon lut Zay", "road": "Kyaik Ka San Road", "township": "Tamwe", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "C216", "cat": "Youth", "lat": 16.80156, "lon": 96.13842, "stop": "Dhammazedi Road", "road": "Pyay Road", "township": "Bahan", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C277", "cat": "Youth", "lat": 16.8574, "lon": 96.124, "stop": "Parami Road", "road": "Parami Road", "township": "Hlaing", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C134", "cat": "Youth", "lat": 16.8162, "lon": 96.1394, "stop": "Inya Road", "road": "Inya Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C330", "cat": "Youth", "lat": 16.82003702, "lon": 96.12868166, "stop": "KyunTaw Road", "road": "Kyun Taw Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C103", "cat": "Youth", "lat": 16.8261, "lon": 96.13471, "stop": "University Avenue Road", "road": "University Avenue Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C20", "cat": "Youth", "lat": 16.83473, "lon": 96.133612, "stop": "Pyay Road", "road": "Inya Road", "township": "Mayangone", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C299", "cat": "Youth", "lat": 16.79432834, "lon": 96.15962327, "stop": "Kan Yeik Thar Road", "road": "Kan Yeik Thar Road", "township": "Mingalartaung Nyunt", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C256", "cat": "Youth", "lat": 16.82, "lon": 96.2036, "stop": "Paw San Mhwe Rd", "road": "Paw San Mhwe Rd", "township": "Thingangyun", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C355", "cat": "Youth", "lat": 16.794944, "lon": 96.14631, "stop": "Ahlon Road", "road": "Ahlon Road", "township": "Dagon", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C428", "cat": "Youth", "lat": 16.80909, "lon": 96.13597, "stop": "Pyay Road", "road": "Pyay Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C324", "cat": "Youth", "lat": 16.7824, "lon": 96.1433, "stop": "Minyekyawswar Road", "road": "Minyekyawswar Road", "township": "Lanmadaw", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C85", "cat": "Youth", "lat": 16.7950233, "lon": 96.1566433, "stop": "Zoological Garden Road", "road": "Kan Yeik Thar Road", "township": "Mingalartaung Nyunt", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}], "mega": [{"id": "M004N", "cat": "Mega", "lat": 16.7717, "lon": 96.1571, "stop": "Lann 30", "road": "Merchant", "township": "Kyauktada", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M100S", "cat": "Mega", "lat": 16.80999, "lon": 96.15997, "stop": "Bandar Pin", "road": "Shwegonedaing Road", "township": "Bahan", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M109W", "cat": "Mega", "lat": 16.8222, "lon": 96.2042, "stop": "Min Din", "road": "Thanthumar Road", "township": "Thingangyun", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M110W", "cat": "Mega", "lat": 16.8253, "lon": 96.2066, "stop": "Thuwanazay", "road": "Thanthumar Road", "township": "Thingangyun", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M111W", "cat": "Mega", "lat": 16.82991466, "lon": 96.20787773, "stop": "Wai Bu La", "road": "Thanthumar Road", "township": "Thingangyun", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M112EA", "cat": "Mega", "lat": 16.8335, "lon": 96.2081, "stop": "Chan Aye", "road": "Thanthumar Road", "township": "Thingangyun", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M124EB", "cat": "Mega", "lat": 16.8198089, "lon": 96.1724269, "stop": "Lan Sone", "road": "East Horse Race Course Road", "township": "Tamwe", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M135E", "cat": "Mega", "lat": 16.8293844, "lon": 96.1638496, "stop": "12 Lonetan", "road": "Yankin Road", "township": "Yankin", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M158W", "cat": "Mega", "lat": 16.82942, "lon": 96.1218474, "stop": "Yae Kyaung", "road": "Bayint Naung Road", "township": "Kamaryut", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M161E", "cat": "Mega", "lat": 16.840708, "lon": 96.126949, "stop": "Thu kha", "road": "Insein road", "township": "Hlaing", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M163E", "cat": "Mega", "lat": 16.852257, "lon": 96.124312, "stop": "Bar Tar", "road": "Insein road", "township": "Hlaing", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M164W", "cat": "Mega", "lat": 16.854112, "lon": 96.123821, "stop": "Oak Kyin", "road": "Insein road", "township": "Hlaing", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M165EA", "cat": "Mega", "lat": 16.8584532, "lon": 96.1235687, "stop": "Phayar Lan", "road": "Insein road", "township": "Hlaing", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M171S", "cat": "Mega", "lat": 16.8669594, "lon": 96.1375643, "stop": "Yel Baw Houng", "road": "Kyaik Wine Pagoda Road", "township": "Mayangone", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M173W", "cat": "Mega", "lat": 16.8512894, "lon": 96.1094328, "stop": "Oak Kyin", "road": "Bayint Naung Road", "township": "Hlaing", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M180EB", "cat": "Mega", "lat": 16.8653047, "lon": 96.1064586, "stop": "Bayintnaungzay", "road": "Bayint Naung Road", "township": "Mayangone", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M196N", "cat": "Mega", "lat": 16.8435, "lon": 96.1766, "stop": "Ponenami", "road": "Thit sar Road", "township": "South Okkalapa", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M1E", "cat": "Mega", "lat": 16.781411, "lon": 96.130343, "stop": "Htaw Li Gwae", "road": "Kyee Myindaing Kanner Road", "township": "Ahlon", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M207E", "cat": "Mega", "lat": 16.85105, "lon": 96.18787, "stop": "Oakkalarpa Pagoda", "road": "Thanthumar Road", "township": "South Okkalapa", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M230N", "cat": "Mega", "lat": 16.8862, "lon": 96.1002, "stop": "Htaung Buwa", "road": "Hlaing River", "township": "Insein", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M247W", "cat": "Mega", "lat": 16.8615975, "lon": 96.1146154, "stop": "Thamine Butar", "road": "Baho Road", "township": "Mayangone", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M27E", "cat": "Mega", "lat": 16.78341624, "lon": 96.13310598, "stop": "Jaman Khan Dar", "road": "Lower Kyee Myin Daing Road", "township": "Ahlon", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M33E", "cat": "Mega", "lat": 16.80118, "lon": 96.149113, "stop": "North Moke", "road": "Rzarni", "township": "Bahan", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M505E", "cat": "Mega", "lat": 16.77012736, "lon": 96.16704348, "stop": "Baho Yone", "road": "Thein Phyu Road", "township": "Botataung", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M50W", "cat": "Mega", "lat": 16.83917717, "lon": 96.15582551, "stop": "Yeik Thar", "road": "Kabar Aye Pagoda Road", "township": "Mayangone", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M516N", "cat": "Mega", "lat": 16.776622, "lon": 96.168565, "stop": "46 Lan", "road": "Anawrahta", "township": "Botataung", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M521S", "cat": "Mega", "lat": 16.7787329, "lon": 96.1714093, "stop": "Lan 50", "road": "Bogyoke Road", "township": "Pazundaung", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M529WD", "cat": "Mega", "lat": 16.7775, "lon": 96.15876, "stop": "Sule square", "road": "Sule Pagoda Road", "township": "Kyauktada", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M541EA", "cat": "Mega", "lat": 16.7756957, "lon": 96.1588851, "stop": "Sule city hall", "road": "Sule Pagoda Road", "township": "Kyauktada", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M56W", "cat": "Mega", "lat": 16.8666833, "lon": 96.1436083, "stop": "8 miles", "road": "Kabar Aye Pagoda Road", "township": "Mayangone", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M5W", "cat": "Mega", "lat": 16.79349, "lon": 96.122782, "stop": "Thirimingalar Zay Haung", "road": "Kyee Myindaing Kanner Road", "township": "Ahlon", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M65E", "cat": "Mega", "lat": 16.853045, "lon": 96.1408543, "stop": "AD", "road": "Pyay Road", "township": "Mayangone", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M85S", "cat": "Mega", "lat": 16.8011052, "lon": 96.161292, "stop": "Myay Padaythar", "road": "Nat Mauk Road", "township": "Bahan", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M90WB", "cat": "Mega", "lat": 16.8080784, "lon": 96.1762008, "stop": "Tamwe Zay", "road": "Kyaik Ka San Road", "township": "Tamwe", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M98S", "cat": "Mega", "lat": 16.811728, "lon": 96.168931, "stop": "Awine", "road": "Shwegonedaing Road", "township": "Bahan", "type": "Mingalabar Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "3.0", "has_detail": true}, {"id": "M529WC", "cat": "Mega", "lat": 16.7774371, "lon": 96.158743, "stop": "Sule square", "road": "Sule Pagoda Road", "township": "Kyauktada", "type": "Mingalabar Bus Shelter", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "F150S", "cat": "Mega", "lat": 16.8249227, "lon": 96.1424049, "stop": "UFL", "road": "University Avenue Road", "township": "Kamaryut", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F237W", "cat": "Mega", "lat": 16.7819367, "lon": 96.1439113, "stop": "Saint John", "road": "Pyay Road", "township": "Lanmadaw", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F41E", "cat": "Mega", "lat": 16.7890806, "lon": 96.1574472, "stop": "Kyauk Tie", "road": "Zoological Garden Road", "township": "Mingalartaung Nyunt", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F46W", "cat": "Mega", "lat": 16.8141122, "lon": 96.1557739, "stop": "Harmittit", "road": "Kabar Aye Pagoda Road", "township": "Bahan", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "F71E", "cat": "Mega", "lat": 16.8112093, "lon": 96.1352932, "stop": "Hantharwaddy", "road": "Pyay Road", "township": "Sanchaung", "type": "Foster Bus Shelter with one elevated (CIP - Two sides)", "citylights": "2.0", "faces": "4.0", "has_detail": true}, {"id": "P104E", "cat": "Mega", "lat": 16.80963332, "lon": 96.18372498, "stop": "Zay Lay", "road": "Thanthumar Road", "township": "Tamwe", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P111W", "cat": "Mega", "lat": 16.83058363, "lon": 96.2080163, "stop": "Wai Bu La", "road": "Thanthumar Road", "township": "Thingangyun", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P123E", "cat": "Mega", "lat": 16.8228425, "lon": 96.172047, "stop": "Awine Lay", "road": "Kyaik Ka San Road", "township": "Tamwe", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P12W", "cat": "Mega", "lat": 16.8176854, "lon": 96.1217312, "stop": "Nat Sin Lann", "road": "Kyee Myindaing Kanner Road", "township": "Kyee Myin Daing", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P130E", "cat": "Mega", "lat": 16.8119083, "lon": 96.1710616, "stop": "Awine", "road": "U Chit Mg", "township": "Tamwe", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P138W", "cat": "Mega", "lat": 16.8327843, "lon": 96.1692406, "stop": "Kyauk Kone", "road": "Moe Kaung", "township": "Yankin", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P139E", "cat": "Mega", "lat": 16.8287718, "lon": 96.1705288, "stop": "Marktan Office", "road": "Moe Kaung", "township": "Yankin", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P150S", "cat": "Mega", "lat": 16.8251253, "lon": 96.1420371, "stop": "UFL", "road": "University Avenue Road", "township": "Kamaryut", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P152N", "cat": "Mega", "lat": 16.8264584, "lon": 96.1328183, "stop": "Kyuan Shae", "road": "University Avenue Road", "township": "Kamaryut", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P156E", "cat": "Mega", "lat": 16.82111, "lon": 96.12622, "stop": "Pyay Yeik Mon", "road": "Baho Road", "township": "Kamaryut", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P15W", "cat": "Mega", "lat": 16.8168617, "lon": 96.1265904, "stop": "Hantharwaddy", "road": "Upper Kyi Myin Daing Road", "township": "Kyee Myin Daing", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P174SB", "cat": "Mega", "lat": 16.8595673, "lon": 96.1109077, "stop": "Bayint Naung Junction", "road": "Thamine Train Station", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P17W", "cat": "Mega", "lat": 16.8133717, "lon": 96.1259606, "stop": "Sa Linn Kwinn", "road": "Upper Kyi Myin Daing Road", "township": "Kyee Myin Daing", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P219W", "cat": "Mega", "lat": 16.8742361, "lon": 96.1168583, "stop": "BPI", "road": "Insein road", "township": "Insein", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P21E", "cat": "Mega", "lat": 16.79766, "lon": 96.12626, "stop": "Home Lann", "road": "Lower Kyee Myin Daing Road", "township": "Kyee Myin Daing", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P231E", "cat": "Mega", "lat": 16.8813, "lon": 96.0994, "stop": "Pauk Taw Wa", "road": "Bayint Naung Road", "township": "Insein", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P239E", "cat": "Mega", "lat": 16.8790403, "lon": 96.1126597, "stop": "Gyo Gone", "road": "Insein road", "township": "Insein", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P240E", "cat": "Mega", "lat": 16.867877, "lon": 96.1202114, "stop": "Kha Wae Chan", "road": "Insein road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P34EA", "cat": "Mega", "lat": 16.7979008, "lon": 96.1520804, "stop": "East Moke", "road": "Rzarni", "township": "Bahan", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P34WA", "cat": "Mega", "lat": 16.7985643, "lon": 96.1515967, "stop": "East Moke", "road": "Rzarni", "township": "Dagon", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P40E", "cat": "Mega", "lat": 16.7853361, "lon": 96.1595472, "stop": "Pasapala", "road": "Zoological Garden Road", "township": "Mingalartaung Nyunt", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P4E", "cat": "Mega", "lat": 16.78987, "lon": 96.123874, "stop": "Sin Minn Zay", "road": "Kyee Myindaing Kanner Road", "township": "Ahlon", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P529WB", "cat": "Mega", "lat": 16.7914, "lon": 96.1622, "stop": "Upper Pansodan Road", "road": "Upper Pansodan Road", "township": "Mingalartaung Nyunt", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P52W", "cat": "Mega", "lat": 16.8474528, "lon": 96.157075, "stop": "Chaw Twin Gone", "road": "Kabar Aye Pagoda Road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P54E", "cat": "Mega", "lat": 16.8631287, "lon": 96.1552807, "stop": "Sar Tike", "road": "Kabar Aye Pagoda Road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P56EA", "cat": "Mega", "lat": 16.8674139, "lon": 96.1444333, "stop": "8 miles", "road": "Kabar Aye Pagoda Road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P57N", "cat": "Mega", "lat": 16.8882708, "lon": 96.1240711, "stop": "Kyauk Taw Gyi", "road": "Pyay Road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P58S", "cat": "Mega", "lat": 16.88879934, "lon": 96.13010557, "stop": "10 Miles Gone", "road": "Pyay Road", "township": "Insein", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P60E", "cat": "Mega", "lat": 16.8838671, "lon": 96.1358834, "stop": "9 miles", "road": "Pyay Road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P62W", "cat": "Mega", "lat": 16.8724392, "lon": 96.1397308, "stop": "Maharsi", "road": "Pyay Road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P63E", "cat": "Mega", "lat": 16.8671935, "lon": 96.1420694, "stop": "8 miles", "road": "Pyay Road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P64E", "cat": "Mega", "lat": 16.8575325, "lon": 96.1416009, "stop": "7 miles", "road": "Pyay Road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P65W", "cat": "Mega", "lat": 16.853162, "lon": 96.1406105, "stop": "AD", "road": "Pyay Road", "township": "Mayangone", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P67W", "cat": "Mega", "lat": 16.8446754, "lon": 96.1356537, "stop": "6 miles Khwe", "road": "Pyay Road", "township": "Hlaing", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P69EB", "cat": "Mega", "lat": 16.8330047, "lon": 96.1329668, "stop": "Marlar", "road": "Pyay Road", "township": "Kamaryut", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P73W", "cat": "Mega", "lat": 16.807024, "lon": 96.1361935, "stop": "Myay nigone", "road": "Pyay Road", "township": "Sanchaung", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "P96E", "cat": "Mega", "lat": 16.8064566, "lon": 96.1724373, "stop": "Byainyae Osein", "road": "Banyardala", "township": "Tamwe", "type": "CIP - Two sides", "citylights": "1.0", "faces": "2.0", "has_detail": true}, {"id": "C110", "cat": "Mega", "lat": 16.82496, "lon": 96.14739, "stop": "University Avenue Road", "road": "University Avenue Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C131", "cat": "Mega", "lat": 16.82880769, "lon": 96.13956364, "stop": "Inya Road", "road": "Inya Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C133", "cat": "Mega", "lat": 16.81821127, "lon": 96.1382707, "stop": "Inya Road", "road": "Inya Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C136", "cat": "Mega", "lat": 16.81396844, "lon": 96.1411827, "stop": "Inya Road", "road": "Ou Yin Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C14", "cat": "Mega", "lat": 16.82108249, "lon": 96.13237209, "stop": "Pyay Road", "road": "Pyay Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C21", "cat": "Mega", "lat": 16.834655, "lon": 96.133352, "stop": "Pyay Road", "road": "Inya Road", "township": "Mayangone", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C226", "cat": "Mega", "lat": 16.8892122, "lon": 96.12163076, "stop": "Min Dhama Road", "road": "Pyay Road", "township": "Insein", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C234", "cat": "Mega", "lat": 16.874085, "lon": 96.128911, "stop": "Min Dhama Road", "road": "Min Dhama Road", "township": "Mayangone", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C248", "cat": "Mega", "lat": 16.87030988, "lon": 96.1307541, "stop": "Min Dhama Road", "road": "Min Dhama Road", "township": "Mayangone", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C264", "cat": "Mega", "lat": 16.8409, "lon": 96.2067, "stop": "Thanthumar Road", "road": "Thanthumar Road", "township": "Thingangyun", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C269", "cat": "Mega", "lat": 16.8088432, "lon": 96.1832197, "stop": "Upper Pazundaung Road", "road": "Upper Pazundaung Road", "township": "Tamwe", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C280", "cat": "Mega", "lat": 16.8579, "lon": 96.1271, "stop": "Parami Road", "road": "Parami Road", "township": "Hlaing", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C282", "cat": "Mega", "lat": 16.8556, "lon": 96.1341, "stop": "Parami Road", "road": "Parami Road", "township": "Hlaing", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C289", "cat": "Mega", "lat": 16.8529, "lon": 96.1663, "stop": "Parami Road", "road": "Waizayantar Road", "township": "Yankin", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C29", "cat": "Mega", "lat": 16.8133919, "lon": 96.1338786, "stop": "Hantharwaddy Road", "road": "Pyay Road", "township": "Sanchaung", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C293", "cat": "Mega", "lat": 16.85395, "lon": 96.16763, "stop": "Parami Road", "road": "Parami Road", "township": "South Okkalapa", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C30", "cat": "Mega", "lat": 16.813856, "lon": 96.134296, "stop": "Pyay Road", "road": "Hantharwaddy Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C303", "cat": "Mega", "lat": 16.79342114, "lon": 96.16409633, "stop": "Kan Yeik Thar Road", "road": "Kan Yeik Thar Road", "township": "Mingalartaung Nyunt", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C311", "cat": "Mega", "lat": 16.78972669, "lon": 96.16771335, "stop": "Thein Phyu Road", "road": "Thein Phyu Road", "township": "Mingalartaung Nyunt", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C313", "cat": "Mega", "lat": 16.78869431, "lon": 96.15836037, "stop": "Bo Min Kaung Road", "road": "Bo Min Kaung Road", "township": "Mingalartaung Nyunt", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C321", "cat": "Mega", "lat": 16.8195, "lon": 96.1265, "stop": "Baho Road", "road": "Baho Road", "township": "Kamaryut", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C346", "cat": "Mega", "lat": 16.791, "lon": 96.1331, "stop": "Baho Road", "road": "Ahlon Road", "township": "Ahlon", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C352", "cat": "Mega", "lat": 16.78841045, "lon": 96.13514302, "stop": "Pyidaungsu Yeikthar Road", "road": "Pyidaungsu Yeikthar Road", "township": "Dagon", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C354", "cat": "Mega", "lat": 16.79457529, "lon": 96.1467335, "stop": "Ahlon Road", "road": "U Wisara Road", "township": "Dagon", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C370", "cat": "Mega", "lat": 16.8461, "lon": 96.1796, "stop": "Thumingalar Road", "road": "Thit sar Road", "township": "South Okkalapa", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C379", "cat": "Mega", "lat": 16.8221188, "lon": 96.21241499, "stop": "Kamarkyi Road", "road": "Mya Wut Yi Road", "township": "Thingangyun", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C381", "cat": "Mega", "lat": 16.82267233, "lon": 96.21272898, "stop": "Gandamar Street", "road": "Kamar Kyi Road", "township": "Thingangyun", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C387", "cat": "Mega", "lat": 16.7812, "lon": 96.1352, "stop": "Lower Kyeemyindaing Road", "road": "Lower Kyee Myin Daing Road", "township": "Ahlon", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C399", "cat": "Mega", "lat": 16.7799, "lon": 96.1381, "stop": "Bogyoke Road", "road": "Bogyoke Road", "township": "Lanmadaw", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C402", "cat": "Mega", "lat": 16.7801, "lon": 96.1478, "stop": "Myoma Kyaung Road", "road": "Bogyoke Road", "township": "Lanmadaw", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C41", "cat": "Mega", "lat": 16.801173, "lon": 96.137947, "stop": "Pyay Road", "road": "Shin Saw Pu Road", "township": "Sanchaung", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C414", "cat": "Mega", "lat": 16.836, "lon": 96.1627, "stop": "Kanbae Road", "road": "Yankin Road", "township": "Yankin", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C437", "cat": "Mega", "lat": 16.838369, "lon": 96.134416, "stop": "Pyay Road", "road": "Pyay Road", "township": "Hlaing", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C438", "cat": "Mega", "lat": 16.874838, "lon": 96.139514, "stop": "Pyay Road", "road": "Pyay Road", "township": "Mayangone", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C449", "cat": "Mega", "lat": 16.815234, "lon": 96.155493, "stop": "Pale Road", "road": "Kabar Aye Pagoda Road", "township": "Bahan", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C458", "cat": "Mega", "lat": 16.787132, "lon": 96.15757, "stop": "Zoological Garden Road", "road": "Zoological Garden Road", "township": "Dagon", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C475", "cat": "Mega", "lat": 16.780773, "lon": 96.167517, "stop": "Thein Phyu Road", "road": "Thein Phyu Road", "township": "Mingalartaung Nyunt", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C58", "cat": "Mega", "lat": 16.829305, "lon": 96.154709, "stop": "Kabar Aye Pagoda Road", "road": "No 1 Industrial Road", "township": "Bahan", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C60", "cat": "Mega", "lat": 16.8423103, "lon": 96.15641, "stop": "Kabar Aye Pagoda Road", "road": "No 1 Industrial Road", "township": "Bahan", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C79", "cat": "Mega", "lat": 16.795425, "lon": 96.156047, "stop": "U Htaung Bo Road\u200b", "road": "U Htaung Bo Road\u200b", "township": "Bahan", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C8", "cat": "Mega", "lat": 16.8814722, "lon": 96.1350556, "stop": "Pyay Road", "road": "Taw Win Road", "township": "Mayangone", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}, {"id": "C81", "cat": "Mega", "lat": 16.795927, "lon": 96.156311, "stop": "Bahan Road", "road": "U Htaung Bo Road\u200b", "township": "Mingalartaung Nyunt", "type": "CIP - Single side", "citylights": "1.0", "faces": "1.0", "has_detail": true}]};
+
+const map = L.map('map', { zoomControl: true }).setView([16.82, 96.16], 12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+function makeIcon(cat){
+  return L.divIcon({
+    className: '',
+    html: `<div class="marker-pin ${cat}"><span></span></div>`,
+    iconSize: [22,22],
+    iconAnchor: [11,22],
+    popupAnchor: [0,-20]
+  });
+}
+const icons = { Youth: makeIcon('youth'), Mega: makeIcon('mega') };
+
+const state = {
+  active: { Youth: true, Mega: true },
+  search: '',
+  township: ''
+};
+
+const all = [...DATA.youth, ...DATA.mega];
+const markerLayer = L.layerGroup().addTo(map);
+const markersById = {};
+
+function popupHtml(d){
+  if (!d.has_detail){
+    return `
+      <div class="popup-head">
+        <span class="result-tag ${d.cat.toLowerCase()}">${d.cat}</span>
+        <span class="popup-id">${d.id}</span>
+      </div>
+      <div class="popup-row"><span class="popup-label">Type</span><span class="popup-val">Reference point</span></div>
+    `;
+  }
+  return `
+    <div class="popup-head">
+      <span class="result-tag ${d.cat.toLowerCase()}">${d.cat}</span>
+      <span class="popup-id">${d.id}</span>
+    </div>
+    <div class="popup-row"><span class="popup-label">Stop</span><span class="popup-val">${d.stop || '—'}</span></div>
+    <div class="popup-row"><span class="popup-label">Road</span><span class="popup-val">${d.road || '—'}</span></div>
+    <div class="popup-row"><span class="popup-label">Township</span><span class="popup-val">${d.township || '—'}</span></div>
+    <div class="popup-row"><span class="popup-label">Type</span><span class="popup-val">${d.type || '—'}</span></div>
+    <div class="popup-row"><span class="popup-label">Citylights</span><span class="popup-val">${d.citylights || '—'}</span></div>
+    <div class="popup-row"><span class="popup-label">Faces</span><span class="popup-val">${d.faces || '—'}</span></div>
+  `;
+}
+
+// Separate out any pins that sit within ~15m of another pin so overlapping
+// locations (e.g. Youth and Mega sharing the same physical bus stop, or two
+// faces of the same shelter) are never hidden under each other. Nothing is
+// merged or dropped — every location keeps its own clickable marker.
+function metersToLatDeg(m){ return m / 111320; }
+function metersToLonDeg(m, atLat){ return m / (111320 * Math.cos(atLat * Math.PI/180)); }
+
+function separateOverlaps(items, thresholdMeters = 15, spreadMeters = 9){
+  const used = new Array(items.length).fill(false);
+  const groups = [];
+  for (let i = 0; i < items.length; i++){
+    if (used[i]) continue;
+    const group = [i];
+    used[i] = true;
+    for (let j = i+1; j < items.length; j++){
+      if (used[j]) continue;
+      const a = items[i], b = items[j];
+      const dLat = (a.lat - b.lat) * 111320;
+      const dLon = (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI/180);
+      const dist = Math.sqrt(dLat*dLat + dLon*dLon);
+      if (dist < thresholdMeters){
+        group.push(j);
+        used[j] = true;
+      }
+    }
+    groups.push(group);
+  }
+  groups.forEach(group => {
+    if (group.length === 1) return;
+    const n = group.length;
+    group.forEach((idx, k) => {
+      const angle = (2 * Math.PI * k) / n;
+      const dLat = metersToLatDeg(spreadMeters) * Math.sin(angle);
+      const dLon = metersToLonDeg(spreadMeters, items[idx].lat) * Math.cos(angle);
+      items[idx] = { ...items[idx], _lat: items[idx].lat + dLat, _lon: items[idx].lon + dLon };
+    });
+  });
+  return items.map(it => ({
+    ...it,
+    _lat: it._lat !== undefined ? it._lat : it.lat,
+    _lon: it._lon !== undefined ? it._lon : it.lon
+  }));
+}
+
+const displayItems = separateOverlaps(all);
+
+displayItems.forEach(d => {
+  const m = L.marker([d._lat, d._lon], { icon: icons[d.cat] });
+  m.bindPopup(popupHtml(d));
+  markersById[d.id + '_' + d.cat + '_' + d.lat + '_' + d.lon] = { marker: m, data: d };
+});
+
+function passesFilter(d){
+  if (!state.active[d.cat]) return false;
+  if (state.township && d.township !== state.township) return false;
+  if (state.search){
+    const q = state.search.toLowerCase();
+    const hay = `${d.id} ${d.stop} ${d.road} ${d.township}`.toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+
+function flyToItem(d){
+  map.setView([d._lat, d._lon], 17, { animate: true });
+}
+
+function render(){
+  markerLayer.clearLayers();
+  const resultsEl = document.getElementById('results');
+  resultsEl.innerHTML = '';
+  let shown = 0;
+  let matched = [];
+
+  Object.values(markersById).forEach(({marker, data}) => {
+    if (passesFilter(data)){
+      marker.addTo(markerLayer);
+      shown++;
+      matched.push(data);
+    }
+  });
+
+  document.getElementById('shownCount').textContent = shown;
+
+  if (matched.length === 0){
+    resultsEl.innerHTML = '<div class="empty-note">No locations match this filter.</div>';
+  } else {
+    // cap list rendering for perf/readability, but count is accurate above
+    const toRender = matched.slice(0, 300);
+    toRender.forEach(d => {
+      const item = document.createElement('div');
+      item.className = 'result-item';
+      item.innerHTML = `
+        <div class="rname"><span class="result-tag ${d.cat.toLowerCase()}">${d.cat}</span>${d.id}</div>
+        <div class="rmeta">${d.stop || ''}${d.stop && d.township ? ' · ' : ''}${d.township || ''}</div>
+      `;
+      item.addEventListener('click', () => {
+        flyToItem(d);
+        const key = d.id + '_' + d.cat + '_' + d.lat + '_' + d.lon;
+        markersById[key].marker.openPopup();
+        if (window.innerWidth <= 760) document.getElementById('sidebar').classList.remove('open');
+      });
+      resultsEl.appendChild(item);
+    });
+  }
+}
+
+function updateToggleUI(cat, el){
+  el.classList.toggle('off', !state.active[cat]);
+}
+
+document.getElementById('toggleYouth').addEventListener('click', function(){
+  state.active.Youth = !state.active.Youth;
+  updateToggleUI('Youth', this);
+  render();
+});
+document.getElementById('toggleMega').addEventListener('click', function(){
+  state.active.Mega = !state.active.Mega;
+  updateToggleUI('Mega', this);
+  render();
+});
+
+document.getElementById('searchBox').addEventListener('input', function(){
+  state.search = this.value.trim();
+  render();
+});
+document.getElementById('townshipSelect').addEventListener('change', function(){
+  state.township = this.value;
+  render();
+});
+
+document.getElementById('menuBtn').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('open');
+});
+
+// init counts + township list
+function sumCitylights(items){
+  return items.reduce((sum, d) => {
+    const n = parseFloat(d.citylights);
+    return sum + (isNaN(n) ? 0 : n);
+  }, 0);
+}
+const youthDetailed = DATA.youth.filter(d => d.has_detail).length;
+const youthCitylights = sumCitylights(DATA.youth);
+const megaCitylights = sumCitylights(DATA.mega);
+
+document.getElementById('youthCount').textContent = youthCitylights;
+document.getElementById('megaCount').textContent = megaCitylights;
+document.getElementById('youthSub').textContent = `${youthDetailed} locations · ${youthCitylights} city lights`;
+document.getElementById('megaSub').textContent = `${DATA.mega.length} locations · ${megaCitylights} city lights`;
+
+const townships = [...new Set(all.map(d => d.township).filter(Boolean))].sort();
+const sel = document.getElementById('townshipSelect');
+townships.forEach(t => {
+  const opt = document.createElement('option');
+  opt.value = t;
+  opt.textContent = t;
+  sel.appendChild(opt);
+});
+
+render();
+</script>
+</body>
+</html>
